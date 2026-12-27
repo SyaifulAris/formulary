@@ -1,0 +1,33 @@
+name: Terbitkan laman
+on:
+  push: { branches: [main], paths: ['site/**', 'tools/**', '.github/workflows/laman.yml'] }
+  workflow_dispatch:
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: laman, cancel-in-progress: false }
+env:
+  # commit repo asal yang datanya telah disemak
+  SUMBER: 02a07cacf4d9f1fd34b8020d9973a46a606184d0
+jobs:
+  terbit:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.p.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Bina data, fon dan ikon
+        run: bash tools/bahan.sh "$SUMBER"
+      - name: Uji
+        run: node tools/uji.mjs
+      - name: Simpan bahan yang dibina
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site
+          git diff --cached --quiet || { git commit -m 'Bina data ubat, fon dan ikon'; git push; }
+      - run: sed -i "s/__VERSI__/$(git rev-parse --short HEAD)/" site/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: p
+        uses: actions/deploy-pages@v4
